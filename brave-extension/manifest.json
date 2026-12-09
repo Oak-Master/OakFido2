@@ -1,0 +1,24 @@
+{
+  "manifest_version": 3,
+  "name": "OakFido2 Autofill",
+  "version": "1.1.0",
+  "description": "Preenche códigos 2FA (OATH TOTP) do OakFido2 e logins do Cofre AES-256 diretamente no site atual.",
+  "permissions": [
+    "activeTab",
+    "scripting",
+    "storage"
+  ],
+  "commands": {
+    "_execute_action": {
+      "suggested_key": {
+        "default": "Ctrl+Shift+O",
+        "mac": "Command+Shift+O"
+      },
+      "description": "Abrir OakFido2 Autofill"
+    }
+  },
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "OakFido2 2FA & Senhas"
+  }
+}

@@ -1,0 +1,425 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>OakFido2 Config</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="app">
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-badge" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+        </div>
+        <div>
+          <h1>OakFido2</h1>
+          <span class="subtitle">RP2040-Zero Studio</span>
+        </div>
+      </div>
+
+      <nav class="nav" aria-label="Navegação principal">
+        <button class="nav-item active" data-tab="home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9.5L12 3l9 6.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg> Home</button>
+        <button class="nav-item" data-tab="config"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></svg> Configuration</button>
+        <button class="nav-item" data-tab="accounts"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg> Accounts (2FA)</button>
+        <button class="nav-item" data-tab="vault"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg> Cofre (Senhas)</button>
+        <button class="nav-item" data-tab="slots"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="7.5" cy="15.5" r="4.5"/><path d="m21 2-9.6 9.6M15.5 7.5l3 3L22 7l-3-3"/></svg> Slots (OTP)</button>
+        <button class="nav-item" data-tab="security"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg> Security &amp; Reset</button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div id="conn-pill" class="pill pill-off">Desconectado</div>
+        <button id="btn-connect" class="btn btn-primary full">Conectar OakFido2</button>
+        <button id="btn-disconnect" class="btn btn-ghost full hidden">Desconectar</button>
+      </div>
+    </aside>
+
+    <main class="main">
+      <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+      <dialog id="confirm-dialog" class="modal" aria-modal="true" aria-labelledby="dlg-title" aria-describedby="dlg-desc">
+        <h3 id="dlg-title">Confirmar ação</h3>
+        <p id="dlg-desc" class="muted"></p>
+        <div class="actions" style="justify-content:flex-end;margin-top:16px">
+          <button id="dlg-cancel" class="btn btn-ghost" type="button">Cancelar</button>
+          <button id="dlg-ok" class="btn btn-primary" type="button">Confirmar</button>
+        </div>
+      </dialog>
+
+      <!-- HOME -->
+      <section id="tab-home" class="tab active">
+        <header class="page-head">
+          <div>
+            <h2>Dispositivo</h2>
+            <p>Informações lidas diretamente da flash e do firmware do seu OakFido2 via WebUSB.</p>
+          </div>
+          <div class="actions">
+            <button id="btn-refresh-home" class="btn btn-ghost" disabled>Atualizar</button>
+            <button id="btn-reboot" class="btn btn-ghost" disabled>Reiniciar Placa</button>
+            <button id="btn-bootsel" class="btn btn-warn" disabled>Modo BOOTSEL</button>
+          </div>
+        </header>
+
+        <div class="grid-3">
+          <div class="card">
+            <span class="label">Produto USB</span>
+            <strong id="info-product">—</strong>
+          </div>
+          <div class="card">
+            <span class="label">Firmware</span>
+            <strong id="info-version">—</strong>
+          </div>
+          <div class="card">
+            <span class="label">Serial do Chip</span>
+            <strong id="info-serial" class="mono">—</strong>
+          </div>
+          <div class="card">
+            <span class="label">VID : PID</span>
+            <strong id="info-vidpid" class="mono">—</strong>
+          </div>
+          <div class="card">
+            <span class="label">Memória Flash (Dados)</span>
+            <strong id="info-flash">—</strong>
+          </div>
+          <div class="card">
+            <span class="label">Arquivos na Flash</span>
+            <strong id="info-files">—</strong>
+          </div>
+        </div>
+
+        <div class="card mt">
+          <h3>Nota sobre Passkeys &amp; Segurança</h3>
+          <p class="muted">
+            Os navegadores (Brave/Chrome/Edge) bloqueiam o acesso WebHID direto a dispositivos FIDO2 (<code>0xF1D0</code>) por segurança.
+            Para listar/apagar Passkeys individuais ou alterar o PIN FIDO2, use as <strong>Configurações do Windows → Contas → Chave de segurança</strong> ou <code>chrome://settings/securityKeys</code>.
+          </p>
+        </div>
+      </section>
+
+      <!-- CONFIGURATION -->
+      <section id="tab-config" class="tab">
+        <header class="page-head">
+          <div>
+            <h2>Configuration (PHY Flash)</h2>
+            <p>Altera parâmetros salvos na flash do OakFido2. Mudanças de hardware/USB entram em vigor após reiniciar a placa.</p>
+          </div>
+          <div class="actions">
+            <input id="phy-import-file" type="file" accept=".json" class="hidden" />
+            <button id="btn-export-phy" class="btn btn-ghost" disabled>Exportar JSON</button>
+            <button id="btn-import-phy" class="btn btn-ghost" disabled>Importar JSON</button>
+            <button id="btn-read-phy" class="btn btn-ghost" disabled>Ler da Placa</button>
+            <button id="btn-save-phy" class="btn btn-primary" disabled>Salvar na Flash</button>
+          </div>
+        </header>
+
+        <div class="grid-2">
+          <div class="card">
+            <h3>Botão BOOT &amp; LED</h3>
+            <div class="field">
+              <span class="label">Perfis Rápidos de LED</span>
+              <div class="chip-row">
+                <button type="button" class="btn btn-ghost chip" data-preset="oak" aria-pressed="false">Padrão Oak</button>
+                <button type="button" class="btn btn-ghost chip" data-preset="night" aria-pressed="false">Noturno / Furtivo</button>
+                <button type="button" class="btn btn-ghost chip" data-preset="alert" aria-pressed="false">Alto Contraste</button>
+              </div>
+            </div>
+            <div class="field">
+              <label for="cfg-up-btn">Timeout do botão BOOT (segundos — 0 = auto-confirma)</label>
+              <input id="cfg-up-btn" type="number" min="0" max="60" value="0" />
+            </div>
+            <div class="field">
+              <label for="cfg-led-driver">Driver do LED</label>
+              <select id="cfg-led-driver">
+                <option value="3">WS2812 RGB (RP2040-Zero padrão)</option>
+                <option value="1">PICO (LED simples)</option>
+                <option value="2">PIMORONI</option>
+                <option value="255">Desativado (NONE)</option>
+              </select>
+            </div>
+            <div class="row-2">
+              <div class="field">
+                <label for="cfg-led-gpio">Pino GPIO do LED</label>
+                <input id="cfg-led-gpio" type="number" min="0" max="29" value="16" />
+              </div>
+              <div class="field">
+                <label for="cfg-led-btness">Brilho (0–15)</label>
+                <input id="cfg-led-btness" type="number" min="0" max="15" value="15" />
+              </div>
+            </div>
+            <div class="row-2">
+              <div class="field">
+                <label for="cfg-led-dimm-type">Tipo de Dimmer</label>
+                <select id="cfg-led-dimm-type">
+                  <option value="1">Respiração Suave</option>
+                  <option value="0">Linear Suave</option>
+                  <option value="2">Pulso</option>
+                  <option value="3">Piscar Seco</option>
+                  <option value="4">Fixo Aceso</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="cfg-led-dimm-speed">Velocidade (ms por fase)</label>
+                <input id="cfg-led-dimm-speed" type="number" min="200" max="4000" step="100" value="2500" />
+              </div>
+            </div>
+            <div class="row-2">
+              <div class="field">
+                <label for="cfg-led-idle-color">Cor em Repouso</label>
+                <select id="cfg-led-idle-color">
+                  <option value="3">Azul</option>
+                  <option value="2">Verde</option>
+                  <option value="1">Vermelho</option>
+                  <option value="6">Ciano</option>
+                  <option value="5">Magenta</option>
+                  <option value="4">Amarelo</option>
+                  <option value="7">Branco</option>
+                  <option value="0">Desligado</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="cfg-led-read-color">Cor em Leitura</label>
+                <select id="cfg-led-read-color">
+                  <option value="1">Vermelho</option>
+                  <option value="4">Amarelo</option>
+                  <option value="3">Azul</option>
+                  <option value="2">Verde</option>
+                  <option value="6">Ciano</option>
+                  <option value="5">Magenta</option>
+                  <option value="7">Branco</option>
+                </select>
+              </div>
+            </div>
+            <div class="field">
+              <label for="cfg-led-accept-color">Cor ao Aceitar</label>
+              <select id="cfg-led-accept-color">
+                <option value="2">Verde</option>
+                <option value="6">Ciano</option>
+                <option value="3">Azul</option>
+                <option value="7">Branco</option>
+                <option value="4">Amarelo</option>
+              </select>
+            </div>
+            <div class="checks">
+              <label><input id="cfg-opt-dimm" type="checkbox" checked /> Dimming suave (PHY_OPT_DIMM)</label>
+              <label><input id="cfg-opt-steady" type="checkbox" /> LED fixo sem piscar (LED_STEADY)</label>
+              <label><input id="cfg-opt-nopwr" type="checkbox" /> Desativar Power Reset</label>
+            </div>
+          </div>
+
+          <div class="card">
+            <h3>Identidade &amp; Interfaces USB</h3>
+            <div class="field">
+              <label for="cfg-product">Nome do Produto USB (máx. 31 caracteres)</label>
+              <input id="cfg-product" type="text" maxlength="31" placeholder="OakFido2" />
+            </div>
+            <div class="row-2">
+              <div class="field">
+                <label for="cfg-vid">USB VID (hex)</label>
+                <input id="cfg-vid" type="text" maxlength="4" class="mono" placeholder="1D50" />
+              </div>
+              <div class="field">
+                <label for="cfg-pid">USB PID (hex)</label>
+                <input id="cfg-pid" type="text" maxlength="4" class="mono" placeholder="619B" />
+              </div>
+            </div>
+            <div class="checks">
+              <label><input id="cfg-itf-hid" type="checkbox" checked /> FIDO2 / HID (<code>0x04</code>)</label>
+              <label><input id="cfg-itf-ccid" type="checkbox" checked /> SmartCard CCID (<code>0x01</code>)</label>
+              <label><input id="cfg-itf-wcid" type="checkbox" checked /> WebUSB / WebCCID (<code>0x02</code>) — não desmarque se usar esta página</label>
+              <label><input id="cfg-itf-kb" type="checkbox" checked /> Teclado HID / OTP (<code>0x08</code>)</label>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ACCOUNTS (OATH 2FA) -->
+      <section id="tab-accounts" class="tab">
+        <header class="page-head">
+          <div>
+            <h2>Accounts — Códigos 2FA (OATH)</h2>
+            <p>Armazene e calcule códigos TOTP (6 dígitos) dentro da própria placa OakFido2.</p>
+          </div>
+          <div class="actions">
+            <input id="oath-import-file" type="file" accept=".2fas,.json" class="hidden" />
+            <button id="btn-oath-import" class="btn btn-ghost" disabled>Importar .2fas</button>
+            <button id="btn-oath-calc" class="btn btn-primary" disabled>Calcular Códigos Agora</button>
+          </div>
+        </header>
+
+        <div class="grid-2">
+          <div class="card">
+            <h3>Adicionar Nova Conta 2FA</h3>
+            <div class="field">
+              <label for="oath-uri">Colar link <code>otpauth://</code> (opcional — preenche os campos)</label>
+              <input id="oath-uri" type="text" class="mono" placeholder="otpauth://totp/GitHub:user?secret=..." />
+            </div>
+            <div class="field">
+              <label for="oath-name">Nome da Conta (ex.: GitHub:seuemail)</label>
+              <input id="oath-name" type="text" placeholder="GitHub:usuario" />
+            </div>
+            <div class="field">
+              <label for="oath-secret">Chave Secreta (Base32)</label>
+              <input id="oath-secret" type="text" class="mono" placeholder="JBSWY3DPEHPK3PXP" />
+            </div>
+            <div class="row-2">
+              <div class="field">
+                <label for="oath-alg">Algoritmo</label>
+                <select id="oath-alg">
+                  <option value="1">SHA-1 (padrão)</option>
+                  <option value="2">SHA-256</option>
+                  <option value="3">SHA-512</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="oath-digits">Dígitos</label>
+                <select id="oath-digits">
+                  <option value="6">6 dígitos</option>
+                  <option value="8">8 dígitos</option>
+                </select>
+              </div>
+            </div>
+            <button id="btn-oath-add" class="btn btn-primary" disabled>Salvar Conta na Placa</button>
+          </div>
+
+          <div class="card">
+            <h3>Contas Salvas</h3>
+            <div class="timer-row">
+              <span id="oath-timer-text" class="muted">Expira em 30s</span>
+              <div class="timer-track"><div id="oath-timer-bar" class="timer-fill"></div></div>
+            </div>
+            <div class="field">
+              <label for="oath-search">Buscar conta 2FA</label>
+              <input id="oath-search" type="text" placeholder="Filtrar conta 2FA..." />
+            </div>
+            <div id="oath-list" class="list muted">Conecte a placa e clique em "Calcular Códigos Agora".</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- COFRE (SENHAS AES-256) -->
+      <section id="tab-vault" class="tab">
+        <header class="page-head">
+          <div>
+            <h2>Cofre de Senhas (AES-256-GCM)</h2>
+            <p>Suas senhas salvas criptografadas dentro do pendrive do OakFido2. Descriptografadas apenas na memória do navegador.</p>
+          </div>
+          <div class="actions">
+            <button id="btn-vault-lock" class="btn btn-ghost hidden">Travar Cofre</button>
+          </div>
+        </header>
+
+        <div id="vault-locked" class="card">
+          <h3>Destravar Cofre</h3>
+          <div class="field">
+            <label for="vault-pass">Senha Mestra do Cofre</label>
+            <input id="vault-pass" type="password" placeholder="Digite sua senha mestra" />
+          </div>
+          <button id="btn-vault-unlock" class="btn btn-primary">Destravar</button>
+        </div>
+
+        <div id="vault-unlocked" class="hidden">
+          <div class="card">
+            <div class="row-2">
+              <div class="field">
+                <label for="vault-search">Buscar site, título ou usuário</label>
+                <input id="vault-search" type="text" placeholder="Ex.: google, github, gmail..." />
+              </div>
+              <div class="field">
+                <label for="gen-len">Gerador de Senha Forte (comprimento)</label>
+                <div class="actions">
+                  <input id="gen-len" type="number" min="8" max="64" value="20" style="width:82px" />
+                  <button id="btn-gen-pass" class="btn btn-primary" type="button">Gerar &amp; Copiar</button>
+                </div>
+              </div>
+            </div>
+            <div id="gen-out" class="muted mono hidden" style="margin-bottom:8px"></div>
+            <div id="vault-count" class="muted"></div>
+          </div>
+          <div id="vault-list" class="mt"></div>
+        </div>
+      </section>
+
+      <!-- SLOTS (OTP) -->
+      <section id="tab-slots" class="tab">
+        <header class="page-head">
+          <div>
+            <h2>Slots (OTP / Teclado)</h2>
+            <p>Configure os Slots 1 e 2 da placa para Senha Estática ou Challenge-Response HMAC-SHA1.</p>
+          </div>
+          <div class="actions">
+            <button id="btn-slots-refresh" class="btn btn-ghost" disabled>Atualizar Status</button>
+            <button id="btn-slots-swap" class="btn btn-ghost" disabled>Trocar Slot 1 ↔ 2</button>
+          </div>
+        </header>
+
+        <div class="grid-2">
+          <div class="card">
+            <h3>Status Atual (4 Slots)</h3>
+            <div class="slot-row"><span>Slot 1 (1 clique)</span><strong id="slot1-status">—</strong></div>
+            <div class="slot-row"><span>Slot 2 (2 cliques / Challenge)</span><strong id="slot2-status">—</strong></div>
+            <div class="slot-row"><span>Slot 3 (3 cliques)</span><strong id="slot3-status">—</strong></div>
+            <div class="slot-row"><span>Slot 4 (4 cliques)</span><strong id="slot4-status">—</strong></div>
+          </div>
+
+          <div class="card">
+            <h3>Programar Slot</h3>
+            <div class="row-2">
+              <div class="field">
+                <label for="slot-num">Slot</label>
+                <select id="slot-num">
+                  <option value="1">Slot 1</option>
+                  <option value="2">Slot 2</option>
+                  <option value="3">Slot 3</option>
+                  <option value="4">Slot 4</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="slot-mode">Modo</label>
+                <select id="slot-mode">
+                  <option value="chalresp">Challenge-Response HMAC-SHA1</option>
+                  <option value="static">Senha Estática (Teclado HID)</option>
+                </select>
+              </div>
+            </div>
+            <div class="field">
+              <label for="slot-secret">Chave Hex (HMAC-SHA1: 40 chars hex) ou Senha Estática (máx. 16 bytes)</label>
+              <input id="slot-secret" type="text" class="mono" placeholder="Deixe vazio para gerar aleatório (HMAC)" />
+              <div id="slot-secret-hint" class="muted" style="margin-top:4px"></div>
+            </div>
+            <div class="actions">
+              <button id="btn-slot-gen" class="btn btn-ghost" type="button">Gerar Hex Aleatório</button>
+              <button id="btn-slot-program" class="btn btn-primary" disabled>Gravar Slot</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- SECURITY & RESET -->
+      <section id="tab-security" class="tab">
+        <header class="page-head">
+          <div>
+            <h2>Security &amp; Reset</h2>
+            <p>Ações destrutivas irreversíveis na memória da placa.</p>
+          </div>
+        </header>
+
+        <div class="grid-2">
+          <div class="card danger-card">
+            <h3>Resetar OATH (2FA)</h3>
+            <p class="muted">Apaga todas as contas TOTP/HOTP salvas na aba Accounts.</p>
+            <button id="btn-reset-oath" class="btn btn-danger" disabled>Apagar Todas as Contas 2FA</button>
+          </div>
+          <div class="card danger-card">
+            <h3>Factory Reset FIDO2</h3>
+            <p class="muted">Apaga todas as Passkeys, credenciais FIDO2 e PIN da placa.</p>
+            <button id="btn-reset-fido" class="btn btn-danger" disabled>Factory Reset FIDO2</button>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>

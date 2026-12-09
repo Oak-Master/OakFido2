@@ -1,0 +1,19 @@
+# Build & toolchains
+build/
+build_release/
+downloads/
+*.uf2
+*.elf
+*.bin
+*.map
+*.hex
+*.dis
+
+# Arquivos pessoais / senhas / cofres (NUNCA versionar)
+VAULT.ENC
+vault.enc
+Senhas*.csv
+*.2fas
+*.kdbx
+*.keyx
+EXT.ZIP

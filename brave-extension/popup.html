@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <title>OakFido2 Autofill</title>
+  <link rel="stylesheet" href="popup.css" />
+</head>
+<body>
+  <header class="top">
+    <div class="brand">
+      <span class="badge">OAK</span>
+      <div>
+        <strong>OakFido2</strong>
+        <div id="site-host" class="muted">Detectando site...</div>
+      </div>
+    </div>
+    <span id="status-dot" class="dot off" title="Hardware desconectado"></span>
+  </header>
+
+  <div class="tabs">
+    <button class="tab-btn active" data-tab="2fa">2FA (Placa)</button>
+    <button class="tab-btn" data-tab="vault">Senhas (Cofre)</button>
+  </div>
+
+  <div id="msg" class="msg hidden" role="status" aria-live="polite"></div>
+
+  <!-- ABA 2FA -->
+  <section id="panel-2fa" class="panel active">
+    <div id="auth-box" class="box hidden">
+      <p class="muted">Autorize o acesso USB ao seu OakFido2 (apenas na primeira vez):</p>
+      <button id="btn-pair" class="btn primary full">Conectar OakFido2</button>
+    </div>
+
+    <div id="main-box" class="hidden">
+      <div class="timer-row">
+        <span id="timer-text" class="muted">Expira em 30s</span>
+        <div class="timer-track"><div id="timer-bar" class="timer-fill"></div></div>
+      </div>
+      <div class="toolbar">
+        <input id="search" type="text" placeholder="Filtrar conta 2FA..." aria-label="Filtrar conta 2FA" />
+        <button id="btn-refresh" class="btn ghost" title="Atualizar códigos">↻</button>
+      </div>
+      <div id="list" class="list"></div>
+    </div>
+  </section>
+
+  <!-- ABA SENHAS -->
+  <section id="panel-vault" class="panel">
+    <div id="vault-locked" class="box">
+      <p class="muted">Destrave seu Cofre AES-256 (auto-trava em 10 min):</p>
+      <input id="vault-file" type="file" accept=".enc,.ENC" class="hidden" />
+      <button id="btn-vault-pick" class="btn ghost full hidden" style="margin-bottom:6px">Selecionar VAULT.ENC do Pendrive (D:\)</button>
+      <input id="vault-pass" class="input-full" type="password" placeholder="Senha Mestra do Cofre" aria-label="Senha Mestra do Cofre" />
+      <button id="btn-vault-unlock" class="btn primary full">Destravar Cofre</button>
+    </div>
+
+    <div id="vault-unlocked" class="hidden">
+      <div class="toolbar">
+        <input id="vault-search" type="text" placeholder="Filtrar site ou usuário..." aria-label="Filtrar site ou usuário" />
+        <button id="btn-vault-lock" class="btn ghost" title="Travar Cofre">🔒</button>
+      </div>
+      <div id="vault-list" class="list"></div>
+    </div>
+  </section>
+
+  <script type="module" src="popup.js"></script>
+</body>
+</html>
