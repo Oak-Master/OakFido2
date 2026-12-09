@@ -1,4 +1,4 @@
-name: "Build"
+name: "Build OakFido2"
 
 on:
   push:
@@ -13,38 +13,36 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        board: [weact_studio_rp2040_16mb]
+        board: [waveshare_rp2040_zero]
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
-        with:
-          submodules: 'recursive'
 
       - name: Install dependencies
         run: |
-          sudo apt update
-          sudo apt install -y cmake gcc-arm-none-eabi libnewlib-arm-none-eabi libstdc++-arm-none-eabi-newlib
+          sudo apt-get update
+          sudo apt-get install -y cmake ninja-build gcc-arm-none-eabi libnewlib-arm-none-eabi libstdc++-arm-none-eabi-newlib python3
 
-      - name: Clone and build pico-sdk
+      - name: Generate FAT12 web-config image
+        run: python3 web-config/build_fat12.py
+
+      - name: Clone pico-sdk
         run: |
-          git clone https://github.com/raspberrypi/pico-sdk
-          cd pico-sdk
-          git checkout tags/2.1.1
-          git submodule update --init
-          cd ..
+          git clone --depth 1 --recurse-submodules --shallow-submodules https://github.com/raspberrypi/pico-sdk.git pico-sdk
 
       - name: Build firmware
         env:
           PICO_SDK_PATH: ${{ github.workspace }}/pico-sdk
         run: |
-          mkdir -p build_ci
-          cd build_ci
-          cmake .. -DPICO_BOARD=${{ matrix.board }}
-          make -j$(nproc)
+          cmake -S . -B build_ci -G Ninja \
+            -DPICO_BOARD=${{ matrix.board }} \
+            -DENABLE_EDDSA=1 \
+            -DCMAKE_BUILD_TYPE=MinSizeRel
+          cmake --build build_ci -j$(nproc)
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
-          name: pico_fido2_${{ matrix.board }}
+          name: OakFido2-${{ matrix.board }}
           path: build_ci/pico_fido2.uf2
