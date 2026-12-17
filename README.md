@@ -12,8 +12,8 @@
 - 💾 **Painel WebUSB Embutido na Placa (`OAKFIDO2`):** ao plugar a placa, um mini pendrive virtual somente leitura (`128 KB`) traz uma raiz limpa com apenas o **`OAKCONF.EXE`** e a pasta **`APP\`** (sem Python, sem internet e sem janela preta de terminal).
 - 🎨 **LED RGB WS2812 Customizável em Tempo Real:** já vem de fábrica em **Pulso Roxo (`1000 ms`)**, e você pode ajustar cores de **Repouso**, **Leitura** e **Aceite**, velocidade e **5 tipos de dimmer** (*Respiração Suave*, *Pulso*, *Linear*, *Piscar Seco*, *Fixo*) ou usar perfis rápidos (*Padrão Oak*, *Noturno/Furtivo*, *Alto Contraste*).
 - 🔢 **Autenticador 2FA (OATH TOTP/HOTP) no Hardware:** armazene seus segredos 2FA na flash da placa com **importação `.2fas`**, **parser `otpauth://`**, barra regressiva de 30s, busca e **ícones reais das marcas** 100% offline.
-- 🧩 **Extensão para Brave / Chrome (`OakFido2 Autofill`):** já vai empacotada dentro da pasta `APP\` do pendrive da placa (`APP\INSTEXT.CMD` + `APP\EXT.ZIP`) para detectar o site aberto e preencher códigos 2FA e logins com 1 clique (`Ctrl + Shift + O`).
-- 🔒 **Cofre Portátil Opcional (`VAULT.ENC`):** criptografe suas senhas em **AES-256-GCM (PBKDF2 310.000 iterações)** para consultá-las em qualquer PC direto da placa.
+- 🧩 **Extensão para Brave / Chrome (`OakFido2 Autofill`):** já vai empacotada dentro da pasta `APP\` do pendrive da placa (`APP\INSTEXT.CMD` + `APP\EXT.ZIP`) para detectar o site aberto, preencher códigos 2FA e logins com 1 clique (`Ctrl + Shift + O`), enviar **Auto-Enter** automático e exibir nomes completos das contas.
+- 🔒 **Cofre Portátil Gravável na Flash (`VAULT.ENC` + Flash):** criptografe suas senhas em **AES-256-GCM (PBKDF2 310.000 iterações)**. Ao conectar o OakFido2 via USB, o cofre **abre automaticamente** (igual ao 2FA) e permite **salvar novas senhas direto na Flash da placa** (`+ Nova` com gerador de senhas).
 - 🔑 **4 Slots OTP:** configure *Challenge-Response HMAC-SHA1* ou *Senhas Estáticas* (com alerta do limite de 16 bytes).
 
 ---
@@ -26,7 +26,7 @@
 ### Contas 2FA (OATH) com Ícones Reais & Timer 30s
 ![Accounts 2FA](docs/images/accounts-2fa.png)
 
-### Extensão Brave / Chrome (`Ctrl + Shift + O`)
+### Extensão Brave / Chrome (`Ctrl + Shift + O`) — Auto-Enter & Cofre na Flash
 ![Extension Popup](docs/images/extension-popup.png)
 
 ---
@@ -58,14 +58,15 @@
 3. Ative o **Modo do desenvolvedor** → clique em **Carregar sem compactação** → cole (`Ctrl + V`) o caminho e selecione a pasta.
 4. Na primeira vez que clicar no ícone da extensão, autorize a conexão USB na aba de pareamento. Depois disso, basta apertar **`Ctrl + Shift + O`** em qualquer site!
 
-### 3. (Opcional) Colocar Seu Cofre de Senhas (`VAULT.ENC`) na Placa
-Por segurança, o release público **não** inclui nenhum cofre de senhas. Para gerar o seu:
+### 3. (Opcional) Cofre de Senhas (`VAULT.ENC` + Gravação na Flash)
+Por segurança, o release público **não** inclui nenhum cofre de senhas. Para criar o seu:
 1. Exporte suas senhas do Brave/Chrome em CSV (`name,url,username,password`).
 2. Rode no terminal (exige Python 3 + `pip install cryptography`):
    ```bash
    python web-config/criptografar_cofre.py "caminho/para/Senhas.csv"
    ```
 3. Digite sua Senha Mestra no terminal — o script gera `web-config/VAULT.ENC` (AES-256-GCM) e atualiza a imagem FAT12 automaticamente. Depois basta recompilar o `.uf2` e gravar na placa.
+4. **Uso no dia a dia:** na primeira vez que destravar o cofre na extensão com o OakFido2 conectado, a chave fica salva na Flash da placa — nas próximas vezes, a aba **Senhas (Cofre)** abre **automaticamente** ao plugar o hardware, e você pode adicionar novas senhas direto na Flash pelo botão **`+ Nova`**.
 
 ---
 
