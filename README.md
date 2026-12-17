@@ -9,10 +9,10 @@
 ## ✨ Recursos Principais
 
 - 🛡️ **FIDO2 / WebAuthn / U2F:** compatível nativamente com Windows, Linux, macOS, GitHub, Microsoft, Discord, `webauthn.io` e Passkeys.
-- 💾 **Painel WebUSB Embutido na Placa (`OAKFIDO2`):** ao plugar a placa, um mini pendrive virtual somente leitura (`128 KB`) disponibiliza o painel completo + lançador nativo `OAKCONF.CMD` (usa PowerShell nativo do Windows, sem Python e sem internet).
+- 💾 **Painel WebUSB Embutido na Placa (`OAKFIDO2`):** ao plugar a placa, um mini pendrive virtual somente leitura (`128 KB`) traz uma raiz limpa com apenas o **`OAKCONF.EXE`** e a pasta **`APP\`** (sem Python, sem internet e sem janela preta de terminal).
 - 🎨 **LED RGB WS2812 Customizável em Tempo Real:** escolha cores de **Repouso**, **Leitura** e **Aceite**, velocidade e **5 tipos de dimmer** (*Respiração Suave*, *Linear*, *Pulso*, *Piscar Seco*, *Fixo*) ou use perfis rápidos (*Padrão Oak*, *Noturno/Furtivo*, *Alto Contraste*).
 - 🔢 **Autenticador 2FA (OATH TOTP/HOTP) no Hardware:** armazene seus segredos 2FA na flash da placa com **importação `.2fas`**, **parser `otpauth://`**, barra regressiva de 30s, busca e **ícones reais das marcas** 100% offline.
-- 🧩 **Extensão para Brave / Chrome (`OakFido2 Autofill`):** já vai empacotada dentro do pendrive da placa (`INSTEXT.CMD` + `EXT.ZIP`) para detectar o site aberto e preencher códigos 2FA e logins com 1 clique (`Ctrl + Shift + O`).
+- 🧩 **Extensão para Brave / Chrome (`OakFido2 Autofill`):** já vai empacotada dentro da pasta `APP\` do pendrive da placa (`APP\INSTEXT.CMD` + `APP\EXT.ZIP`) para detectar o site aberto e preencher códigos 2FA e logins com 1 clique (`Ctrl + Shift + O`).
 - 🔒 **Cofre Portátil Opcional (`VAULT.ENC`):** criptografe suas senhas em **AES-256-GCM (PBKDF2 310.000 iterações)** para consultá-las em qualquer PC direto da placa.
 - 🔑 **4 Slots OTP:** configure *Challenge-Response HMAC-SHA1* ou *Senhas Estáticas* (com alerta do limite de 16 bytes).
 
@@ -47,13 +47,13 @@
 
 ## 💻 Como Usar Direto da Placa
 
-### 1. Abrir o Painel de Configuração (`OAKCONF.CMD`)
-1. Abra a unidade **`OAKFIDO2`** no Windows Explorer.
-2. Dê 2 cliques em **`OAKCONF.CMD`** — ele sobe um servidor local temporário em `http://localhost:8765` e abre o painel no navegador.
+### 1. Abrir o Painel de Configuração (`OAKCONF.EXE`)
+1. Abra a unidade **`OAKFIDO2`** no Windows Explorer (você verá apenas `OAKCONF.EXE` e a pasta `APP\`).
+2. Dê 2 cliques em **`OAKCONF.EXE`** — ele sobe um servidor local temporário em `http://localhost:8765`, abre o painel automaticamente no navegador (sem abrir janela de terminal) e encerra sozinho quando você fecha a aba.
 3. Clique em **Conectar OakFido2** e selecione **`One WebCCID Interface`**.
 
-### 2. Instalar a Extensão no Brave / Chrome (`INSTEXT.CMD`)
-1. Dentro da unidade **`OAKFIDO2`**, dê 2 cliques em **`INSTEXT.CMD`**.
+### 2. Instalar a Extensão no Brave / Chrome (`APP\INSTEXT.CMD`)
+1. Dentro da pasta **`APP\`** na unidade **`OAKFIDO2`**, dê 2 cliques em **`INSTEXT.CMD`**.
 2. Ele extrai a extensão para `%TEMP%\OakFido2-Ext`, copia o caminho e abre `brave://extensions`.
 3. Ative o **Modo do desenvolvedor** → clique em **Carregar sem compactação** → cole (`Ctrl + V`) o caminho e selecione a pasta.
 4. Na primeira vez que clicar no ícone da extensão, autorize a conexão USB na aba de pareamento. Depois disso, basta apertar **`Ctrl + Shift + O`** em qualquer site!
