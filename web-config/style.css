@@ -47,12 +47,13 @@ button:focus-visible, input:focus-visible, select:focus-visible {
 
 .brand { display: flex; align-items: center; gap: 12px; padding: 0 4px; }
 .brand-badge {
-  width: 40px; height: 40px; border-radius: 10px;
-  background: linear-gradient(135deg, #7c3aed, #c084fc);
+  width: 42px; height: 42px; border-radius: 12px;
+  background: linear-gradient(135deg, #6d28d9, #a855f7);
   display: grid; place-items: center;
-  color: #fff;
+  color: #fff; flex-shrink: 0;
+  box-shadow: 0 4px 14px rgba(124, 58, 237, 0.35);
 }
-.brand-badge svg { width: 20px; height: 20px; }
+.brand-badge svg { width: 32px; height: 32px; }
 .brand h1 { margin: 0; font-size: 17px; letter-spacing: -0.02em; }
 .subtitle { font-size: 12px; color: var(--muted); }
 
@@ -90,6 +91,17 @@ button:focus-visible, input:focus-visible, select:focus-visible {
   transform: translateY(-1px);
   box-shadow: 0 6px 20px rgba(168, 85, 247, 0.5);
 }
+.sidebar-credits {
+  margin-top: auto;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px;
+  font-size: 11px; line-height: 1.5; color: var(--muted); text-align: center;
+}
+.sidebar-credits svg { width: 13px; height: 13px; vertical-align: -2px; flex-shrink: 0; }
+.sidebar-credits .ico-heart { color: #f472b6; }
+.sidebar-credits .ico-coffee { color: #fbbf24; }
+.sidebar-credits .ico-bot { color: #c084fc; }
 .pill {
   text-align: center; padding: 6px 10px; border-radius: 999px;
   font-size: 12px; font-weight: 600;
