@@ -135,15 +135,15 @@ async function loadPhy() {
   $("cfg-led-btness").value = tlv.has(0x05) ? Math.min(15, tlv.get(0x05)[0]) : 15;
   $("cfg-up-btn").value = tlv.has(0x08) ? tlv.get(0x08)[0] : 0;
   $("cfg-led-driver").value = tlv.has(0x0C) ? String(tlv.get(0x0C)[0]) : "3";
-  $("cfg-led-idle-color").value = tlv.has(0x10) ? String(tlv.get(0x10)[0]) : "3";
+  $("cfg-led-idle-color").value = tlv.has(0x10) ? String(tlv.get(0x10)[0]) : "5";
   $("cfg-led-read-color").value = tlv.has(0x11) ? String(tlv.get(0x11)[0]) : "1";
   $("cfg-led-accept-color").value = tlv.has(0x12) ? String(tlv.get(0x12)[0]) : "2";
   if (tlv.has(0x13) && tlv.get(0x13).length === 2) {
     $("cfg-led-dimm-speed").value = (tlv.get(0x13)[0] << 8) | tlv.get(0x13)[1];
   } else {
-    $("cfg-led-dimm-speed").value = 2500;
+    $("cfg-led-dimm-speed").value = 1000;
   }
-  $("cfg-led-dimm-type").value = tlv.has(0x14) ? String(tlv.get(0x14)[0]) : "1";
+  $("cfg-led-dimm-type").value = tlv.has(0x14) ? String(tlv.get(0x14)[0]) : "2";
 
   if (tlv.has(0x06) && tlv.get(0x06).length === 2) {
     const opts = (tlv.get(0x06)[0] << 8) | tlv.get(0x06)[1];
@@ -194,7 +194,7 @@ async function savePhy() {
   const idleColor = parseInt($("cfg-led-idle-color").value, 10);
   const readColor = parseInt($("cfg-led-read-color").value, 10);
   const acceptColor = parseInt($("cfg-led-accept-color").value, 10);
-  const dimmSpeed = Math.max(200, Math.min(4000, parseInt($("cfg-led-dimm-speed").value, 10) || 2500));
+  const dimmSpeed = Math.max(200, Math.min(4000, parseInt($("cfg-led-dimm-speed").value, 10) || 1000));
   const dimmType = parseInt($("cfg-led-dimm-type").value, 10);
 
   let opts = 0x0001; // WCID
@@ -642,8 +642,8 @@ document.querySelectorAll(".chip[data-preset]").forEach(btn => {
     btn.setAttribute("aria-pressed", "true");
     const p = btn.dataset.preset;
     if (p === "oak") {
-      $("cfg-led-btness").value = 8; $("cfg-led-dimm-type").value = "1"; $("cfg-led-dimm-speed").value = 2500;
-      $("cfg-led-idle-color").value = "3"; $("cfg-led-read-color").value = "1"; $("cfg-led-accept-color").value = "2";
+      $("cfg-led-btness").value = 8; $("cfg-led-dimm-type").value = "2"; $("cfg-led-dimm-speed").value = 1000;
+      $("cfg-led-idle-color").value = "5"; $("cfg-led-read-color").value = "1"; $("cfg-led-accept-color").value = "2";
     } else if (p === "night") {
       $("cfg-led-btness").value = 2; $("cfg-led-dimm-type").value = "1"; $("cfg-led-dimm-speed").value = 3500;
       $("cfg-led-idle-color").value = "0"; $("cfg-led-read-color").value = "3"; $("cfg-led-accept-color").value = "2";
@@ -665,9 +665,9 @@ $("btn-export-phy").addEventListener("click", () => {
     ledDriver: parseInt($("cfg-led-driver").value, 10) || 3,
     ledGpio: parseInt($("cfg-led-gpio").value, 10) || 16,
     ledBtness: parseInt($("cfg-led-btness").value, 10) || 15,
-    dimmType: parseInt($("cfg-led-dimm-type").value, 10) || 1,
-    dimmSpeed: parseInt($("cfg-led-dimm-speed").value, 10) || 2500,
-    idleColor: parseInt($("cfg-led-idle-color").value, 10) || 3,
+    dimmType: parseInt($("cfg-led-dimm-type").value, 10) || 2,
+    dimmSpeed: parseInt($("cfg-led-dimm-speed").value, 10) || 1000,
+    idleColor: parseInt($("cfg-led-idle-color").value, 10) || 5,
     readColor: parseInt($("cfg-led-read-color").value, 10) || 1,
     acceptColor: parseInt($("cfg-led-accept-color").value, 10) || 2,
     optDimm: $("cfg-opt-dimm").checked,
@@ -701,9 +701,9 @@ $("phy-import-file").addEventListener("change", async (e) => {
     $("cfg-led-driver").value = String(validDrivers.includes(+c.ledDriver) ? +c.ledDriver : 3);
     $("cfg-led-gpio").value = clamp(c.ledGpio, 0, 29, 16);
     $("cfg-led-btness").value = clamp(c.ledBtness, 0, 15, 15);
-    $("cfg-led-dimm-type").value = String(clamp(c.dimmType, 0, 4, 1));
-    $("cfg-led-dimm-speed").value = clamp(c.dimmSpeed, 200, 4000, 2500);
-    $("cfg-led-idle-color").value = String(clamp(c.idleColor, 0, 7, 3));
+    $("cfg-led-dimm-type").value = String(clamp(c.dimmType, 0, 4, 2));
+    $("cfg-led-dimm-speed").value = clamp(c.dimmSpeed, 200, 4000, 1000);
+    $("cfg-led-idle-color").value = String(clamp(c.idleColor, 0, 7, 5));
     $("cfg-led-read-color").value = String(clamp(c.readColor, 0, 7, 1));
     $("cfg-led-accept-color").value = String(clamp(c.acceptColor, 0, 7, 2));
     $("cfg-opt-dimm").checked = !!c.optDimm;

@@ -95,7 +95,7 @@ static struct urgb_color urgb_color_table[] = {
     {0x00, 0xff, 0x00}, // 2: green     LED_COLOR_GREEN
     {0x00, 0x00, 0xff}, // 3: blue      LED_COLOR_BLUE
     {0xff, 0xff, 0x00}, // 4: yellow    LED_COLOR_YELLOW
-    {0xff, 0x00, 0xff}, // 5: magenta   LED_COLOR_MAGENTA
+    {0x60, 0x00, 0xff}, // 5: purple/magenta LED_COLOR_MAGENTA
     {0x00, 0xff, 0xff}, // 6: cyan      LED_COLOR_CYAN
     {0xff, 0xff, 0xff}  // 7: white     LED_COLOR_WHITE
 };

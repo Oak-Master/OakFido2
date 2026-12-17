@@ -10,7 +10,7 @@
 
 - 🛡️ **FIDO2 / WebAuthn / U2F:** compatível nativamente com Windows, Linux, macOS, GitHub, Microsoft, Discord, `webauthn.io` e Passkeys.
 - 💾 **Painel WebUSB Embutido na Placa (`OAKFIDO2`):** ao plugar a placa, um mini pendrive virtual somente leitura (`128 KB`) traz uma raiz limpa com apenas o **`OAKCONF.EXE`** e a pasta **`APP\`** (sem Python, sem internet e sem janela preta de terminal).
-- 🎨 **LED RGB WS2812 Customizável em Tempo Real:** escolha cores de **Repouso**, **Leitura** e **Aceite**, velocidade e **5 tipos de dimmer** (*Respiração Suave*, *Linear*, *Pulso*, *Piscar Seco*, *Fixo*) ou use perfis rápidos (*Padrão Oak*, *Noturno/Furtivo*, *Alto Contraste*).
+- 🎨 **LED RGB WS2812 Customizável em Tempo Real:** já vem de fábrica em **Pulso Roxo (`1000 ms`)**, e você pode ajustar cores de **Repouso**, **Leitura** e **Aceite**, velocidade e **5 tipos de dimmer** (*Respiração Suave*, *Pulso*, *Linear*, *Piscar Seco*, *Fixo*) ou usar perfis rápidos (*Padrão Oak*, *Noturno/Furtivo*, *Alto Contraste*).
 - 🔢 **Autenticador 2FA (OATH TOTP/HOTP) no Hardware:** armazene seus segredos 2FA na flash da placa com **importação `.2fas`**, **parser `otpauth://`**, barra regressiva de 30s, busca e **ícones reais das marcas** 100% offline.
 - 🧩 **Extensão para Brave / Chrome (`OakFido2 Autofill`):** já vai empacotada dentro da pasta `APP\` do pendrive da placa (`APP\INSTEXT.CMD` + `APP\EXT.ZIP`) para detectar o site aberto e preencher códigos 2FA e logins com 1 clique (`Ctrl + Shift + O`).
 - 🔒 **Cofre Portátil Opcional (`VAULT.ENC`):** criptografe suas senhas em **AES-256-GCM (PBKDF2 310.000 iterações)** para consultá-las em qualquer PC direto da placa.
