@@ -791,3 +791,10 @@ $("btn-reset-fido").addEventListener("click", async () => {
     toast("Factory Reset FIDO2 concluído!");
   } catch (e) { toast(e.message, true); }
 });
+
+// Auto-encerra o servidor local ao fechar a aba (tolerante a F5)
+window.addEventListener("pagehide", () => {
+  if (location.hostname === "localhost" || location.hostname === "127.0.0.1") {
+    navigator.sendBeacon?.("/__shutdown");
+  }
+});

@@ -1,8 +1,9 @@
-"""Gera imagem FAT12 read-only em header C para o USB MSC do OakFido2."""
+"""Gera imagem FAT12 read-only em header C para o USB MSC do OakFido2.
+Raiz limpa: apenas OAKCONF.EXE e a subpasta APP\\ com os arquivos web/extensao.
+"""
 from pathlib import Path
 import math
 import struct
-
 import zipfile
 
 WEB_DIR = Path(__file__).resolve().parent
@@ -17,18 +18,17 @@ with zipfile.ZipFile(ext_zip, "w", compression=zipfile.ZIP_DEFLATED, compresslev
         if p.is_file() and p.name.upper() != "VAULT.ENC":
             zf.write(p, arcname=p.name)
 
-FILES = [
+APP_FILES = [
     ("index.html", "INDEX   HTM"),
     ("style.css", "STYLE   CSS"),
     ("webccid.js", "WEBCCID JS "),
     ("icons.js", "ICONS   JS "),
     ("app.js", "APP     JS "),
-    ("OakFido2-Config.cmd", "OAKCONF CMD"),
     ("EXT.ZIP", "EXT     ZIP"),
     ("INSTEXT.CMD", "INSTEXT CMD"),
 ]
 if (WEB_DIR / "VAULT.ENC").exists():
-    FILES.append(("VAULT.ENC", "VAULT   ENC"))
+    APP_FILES.append(("VAULT.ENC", "VAULT   ENC"))
 
 SECTOR_SIZE = 512
 TOTAL_SECTORS = 256  # 128 KB
@@ -57,7 +57,7 @@ struct.pack_into("<H", boot, 24, 32)  # SecPerTrk
 struct.pack_into("<H", boot, 26, 1)   # NumHeads
 boot[36] = 0x80
 boot[38] = 0x29
-struct.pack_into("<I", boot, 39, 0x20261205)  # Volume ID
+struct.pack_into("<I", boot, 39, 0x20261217)  # Volume ID
 boot[43:54] = b"OAKFIDO2   "
 boot[54:62] = b"FAT12   "
 boot[510:512] = b"\x55\xAA"
@@ -76,20 +76,12 @@ def set_fat12(cluster: int, val: int) -> None:
         fat[off] = (fat[off] & 0x0F) | ((val << 4) & 0xF0)
         fat[off + 1] = (val >> 4) & 0xFF
 
-# Root Directory (setores 2..3)
-root = bytearray(ROOT_DIR_SECTORS * SECTOR_SIZE)
-# Volume label entry
-root[0:11] = b"OAKFIDO2   "
-root[11] = 0x08
-
 next_cluster = 2
-entry_idx = 1
 
-for filename, short_name in FILES:
-    data = (WEB_DIR / filename).read_bytes()
+def write_file_data(data: bytes) -> tuple[int, int]:
+    global next_cluster
     clusters_needed = max(1, math.ceil(len(data) / SECTOR_SIZE))
     start_cluster = next_cluster
-
     for c in range(clusters_needed):
         cur = next_cluster
         is_last = (c == clusters_needed - 1)
@@ -100,13 +92,53 @@ for filename, short_name in FILES:
         chunk = data[c * SECTOR_SIZE : (c + 1) * SECTOR_SIZE]
         img[sector_idx * SECTOR_SIZE : sector_idx * SECTOR_SIZE + len(chunk)] = chunk
         next_cluster += 1
+    return start_cluster, len(data)
 
-    off = entry_idx * 32
-    root[off : off + 11] = short_name.encode("ascii")
-    root[off + 11] = 0x01  # Read-only
-    struct.pack_into("<H", root, off + 26, start_cluster)
-    struct.pack_into("<I", root, off + 28, len(data))
-    entry_idx += 1
+# Root Directory (setores 2..3)
+root = bytearray(ROOT_DIR_SECTORS * SECTOR_SIZE)
+root[0:11] = b"OAKFIDO2   "
+root[11] = 0x08  # Volume label
+
+# 1) Subpasta APP\ na raiz (1 cluster = 16 entradas max)
+app_dir_cluster = next_cluster
+next_cluster += 1
+set_fat12(app_dir_cluster, 0xFFF)
+app_dir_buf = bytearray(SECTOR_SIZE)
+
+# Entradas '.' e '..' obrigatorias em subpastas FAT12
+app_dir_buf[0:11] = b".          "
+app_dir_buf[11] = 0x10
+struct.pack_into("<H", app_dir_buf, 26, app_dir_cluster)
+app_dir_buf[32:43] = b"..         "
+app_dir_buf[43] = 0x10
+struct.pack_into("<H", app_dir_buf, 58, 0)  # Pai = raiz (cluster 0)
+
+app_entry_idx = 2
+for filename, short_name in APP_FILES:
+    data = (WEB_DIR / filename).read_bytes()
+    sc, flen = write_file_data(data)
+    off = app_entry_idx * 32
+    app_dir_buf[off : off + 11] = short_name.encode("ascii")
+    app_dir_buf[off + 11] = 0x01  # Read-only
+    struct.pack_into("<H", app_dir_buf, off + 26, sc)
+    struct.pack_into("<I", app_dir_buf, off + 28, flen)
+    app_entry_idx += 1
+
+app_sector = DATA_START_SECTOR + (app_dir_cluster - 2)
+img[app_sector * SECTOR_SIZE : (app_sector + 1) * SECTOR_SIZE] = app_dir_buf
+
+# Entrada da subpasta APP no Root Directory
+root[32:43] = b"APP        "
+root[43] = 0x10  # Directory
+struct.pack_into("<H", root, 58, app_dir_cluster)
+
+# 2) OAKCONF.EXE na raiz
+exe_data = (WEB_DIR / "OAKCONF.EXE").read_bytes()
+exe_sc, exe_len = write_file_data(exe_data)
+root[64:75] = b"OAKCONF EXE"
+root[75] = 0x01  # Read-only
+struct.pack_into("<H", root, 90, exe_sc)
+struct.pack_into("<I", root, 92, exe_len)
 
 img[RESERVED_SECTORS * SECTOR_SIZE : (RESERVED_SECTORS + FAT_SECTORS) * SECTOR_SIZE] = fat
 img[(RESERVED_SECTORS + FAT_SECTORS) * SECTOR_SIZE : DATA_START_SECTOR * SECTOR_SIZE] = root
