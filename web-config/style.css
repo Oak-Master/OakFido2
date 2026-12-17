@@ -73,7 +73,23 @@ button:focus-visible, input:focus-visible, select:focus-visible {
   color: #ddd6fe;
 }
 
-.sidebar-footer { display: flex; flex-direction: column; gap: 8px; }
+.sidebar-connect {
+  display: flex; flex-direction: column; gap: 10px;
+  padding: 12px; border-radius: 12px;
+  background: rgba(124, 58, 237, 0.08);
+  border: 1px solid rgba(168, 85, 247, 0.28);
+}
+.btn-connect-hero {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  padding: 11px 14px; font-weight: 600;
+  background: linear-gradient(135deg, #7c3aed, #9333ea);
+  box-shadow: 0 4px 16px rgba(124, 58, 237, 0.38);
+  transition: transform 150ms ease, box-shadow 150ms ease;
+}
+.btn-connect-hero:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 6px 20px rgba(168, 85, 247, 0.5);
+}
 .pill {
   text-align: center; padding: 6px 10px; border-radius: 999px;
   font-size: 12px; font-weight: 600;
