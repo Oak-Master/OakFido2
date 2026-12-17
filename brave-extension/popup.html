@@ -63,7 +63,20 @@
     <div id="vault-unlocked" class="hidden">
       <div class="toolbar">
         <input id="vault-search" type="text" placeholder="Filtrar site ou usuário..." aria-label="Filtrar site ou usuário" />
+        <button id="btn-vault-add" class="btn primary" title="Salvar nova senha no OakFido2">+ Nova</button>
         <button id="btn-vault-lock" class="btn ghost" title="Travar Cofre">🔒</button>
+      </div>
+      <div id="vault-add-box" class="box hidden" style="margin-bottom:8px;padding:8px;background:#131822;border:1px solid #273145;border-radius:8px;">
+        <input id="new-vault-title" class="input-full" type="text" placeholder="Site ou Título (ex: github.com)" style="margin:0 0 6px" />
+        <input id="new-vault-user" class="input-full" type="text" placeholder="Usuário ou E-mail" style="margin:0 0 6px" />
+        <div class="toolbar" style="margin-bottom:6px">
+          <input id="new-vault-pass" type="text" placeholder="Senha" />
+          <button id="btn-gen-pass" class="btn ghost" type="button" title="Gerar senha forte">🎲</button>
+        </div>
+        <div style="display:flex;gap:6px">
+          <button id="btn-vault-save" class="btn primary" style="flex:1" type="button">Salvar no OakFido2</button>
+          <button id="btn-vault-cancel" class="btn ghost" type="button">Cancelar</button>
+        </div>
       </div>
       <div id="vault-list" class="list"></div>
     </div>

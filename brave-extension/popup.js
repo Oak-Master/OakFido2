@@ -405,20 +405,109 @@ $("vault-file").addEventListener("change", async (e) => {
   $("btn-vault-pick").textContent = `Selecionado: ${f.name}`;
 });
 
+const MAN_AID = [0xA0, 0x00, 0x00, 0x05, 0x27, 0x47, 0x11, 0x17];
+const INS_WRITE_VAULT = 0x2C;
+const INS_READ_VAULT = 0x2D;
+
+async function readVaultFromDevice() {
+  if (!hwConnected) return null;
+  await ccid.selectAid(MAN_AID);
+  const chunks = [];
+  let offset = 0;
+  while (offset < 16384) {
+    const p1 = (offset >> 8) & 0xFF;
+    const p2 = offset & 0xFF;
+    const res = await ccid.apdu(0x00, INS_READ_VAULT, p1, p2);
+    if (res.sw !== 0x9000) return null;
+    if (!res.data || res.data.length === 0) break;
+    chunks.push(res.data);
+    offset += res.data.length;
+    if (res.data.length < 240) break;
+  }
+  if (offset === 0) return null;
+  const full = new Uint8Array(offset);
+  let pos = 0;
+  for (const c of chunks) { full.set(c, pos); pos += c.length; }
+  return new TextDecoder().decode(full);
+}
+
+async function writeVaultToDevice(jsonStr) {
+  if (!hwConnected) throw new Error("Conecte o OakFido2 via USB para salvar na placa.");
+  const bytes = new TextEncoder().encode(jsonStr);
+  if (bytes.length > 16384) throw new Error(`Cofre excede o limite de 16 KB da placa (${bytes.length} bytes).`);
+  await ccid.selectAid(MAN_AID);
+  const CHUNK = 240;
+  if (bytes.length === 0) {
+    const r = await ccid.apdu(0x00, INS_WRITE_VAULT, 0x03, 0x00, new Uint8Array(0));
+    if (r.sw !== 0x9000) throw new Error(`Erro ao gravar cofre (SW=${r.sw.toString(16)})`);
+    return;
+  }
+  for (let off = 0; off < bytes.length; off += CHUNK) {
+    const end = Math.min(off + CHUNK, bytes.length);
+    const slice = bytes.slice(off, end);
+    const isFirst = off === 0;
+    const isLast = end >= bytes.length;
+    const mode = isFirst && isLast ? 0x03 : isFirst ? 0x00 : isLast ? 0x02 : 0x01;
+    const r = await ccid.apdu(0x00, INS_WRITE_VAULT, mode, 0x00, slice);
+    if (r.sw !== 0x9000) throw new Error(`Erro ao gravar cofre na Flash (SW=${r.sw.toString(16)})`);
+  }
+}
+
+async function encryptVaultPackage(entries, masterPass) {
+  const jsonBytes = new TextEncoder().encode(JSON.stringify(entries));
+  const cs = new CompressionStream("gzip");
+  const gzBuf = await new Response(new Blob([jsonBytes]).stream().pipeThrough(cs)).arrayBuffer();
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const keyMat = await crypto.subtle.importKey("raw", new TextEncoder().encode(masterPass), "PBKDF2", false, ["deriveKey"]);
+  const aesKey = await crypto.subtle.deriveKey(
+    { name: "PBKDF2", salt, iterations: 310000, hash: "SHA-256" },
+    keyMat, { name: "AES-GCM", length: 256 }, false, ["encrypt"]
+  );
+  const ctBuf = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, aesKey, gzBuf);
+  const toB64 = (arr) => {
+    let bin = "";
+    const u8 = new Uint8Array(arr);
+    for (let i = 0; i < u8.length; i++) bin += String.fromCharCode(u8[i]);
+    return btoa(bin);
+  };
+  return JSON.stringify({
+    v: 1,
+    iter: 310000,
+    salt: toB64(salt),
+    iv: toB64(iv),
+    ct: toB64(ctBuf)
+  });
+}
+
+let vaultMasterPass = "";
+
 $("btn-vault-unlock").addEventListener("click", async () => {
   try {
     const pass = $("vault-pass").value;
     if (!pass) throw new Error("Digite a senha mestra.");
-    let pkg;
+    let pkg = null;
+    let sourceLabel = "VAULT.ENC";
     if (pickedVaultText) {
       pkg = JSON.parse(pickedVaultText);
     } else {
-      const resp = await fetch(chrome.runtime.getURL("VAULT.ENC"));
-      if (!resp.ok) {
-        $("btn-vault-pick").classList.remove("hidden");
-        throw new Error("Selecione o VAULT.ENC no pendrive D:\\.");
+      if (hwConnected) {
+        try {
+          const hwJson = await readVaultFromDevice();
+          if (hwJson) {
+            pkg = JSON.parse(hwJson);
+            sourceLabel = "Flash do OakFido2";
+          }
+        } catch (_) {}
       }
-      pkg = await resp.json();
+      if (!pkg) {
+        const resp = await fetch(chrome.runtime.getURL("VAULT.ENC"));
+        if (!resp.ok) {
+          $("btn-vault-pick").classList.remove("hidden");
+          throw new Error("Nenhum cofre na placa e VAULT.ENC ausente.");
+        }
+        pkg = await resp.json();
+      }
     }
 
     const b64ToBytes = (s) => Uint8Array.from(atob(s), c => c.charCodeAt(0));
@@ -433,25 +522,68 @@ $("btn-vault-unlock").addEventListener("click", async () => {
     const ds = new DecompressionStream("gzip");
     const txt = await new Response(new Blob([gzBuf]).stream().pipeThrough(ds)).text();
     vaultEntries = JSON.parse(txt);
+    vaultMasterPass = pass;
 
-    await chrome.storage.session.set({ oakVault: vaultEntries, oakVaultExp: Date.now() + 10 * 60 * 1000 });
+    await chrome.storage.session.set({ oakVault: vaultEntries, oakVaultPass: pass, oakVaultExp: Date.now() + 10 * 60 * 1000 });
     $("vault-pass").value = "";
     $("vault-locked").classList.add("hidden");
     $("vault-unlocked").classList.remove("hidden");
     renderVaultList();
-    showMsg(`Cofre destravado (${vaultEntries.length} senhas)!`);
+    showMsg(`Cofre destravado (${vaultEntries.length} senhas — ${sourceLabel})!`);
   } catch (err) {
-    showMsg(err?.message?.includes("VAULT") ? err.message : "Senha incorreta ou cofre inválido.", true);
+    showMsg(err?.message?.includes("VAULT") || err?.message?.includes("cofre") ? err.message : "Senha incorreta ou cofre inválido.", true);
   }
 });
 
 $("vault-search").addEventListener("input", (e) => renderVaultList(e.target.value));
+$("btn-vault-add").addEventListener("click", () => {
+  $("vault-add-box").classList.toggle("hidden");
+  if (!$("vault-add-box").classList.contains("hidden")) {
+    $("new-vault-title").value = siteHost || "";
+    $("new-vault-user").value = "";
+    $("new-vault-pass").value = "";
+    $("new-vault-user").focus();
+  }
+});
+$("btn-vault-cancel").addEventListener("click", () => $("vault-add-box").classList.add("hidden"));
+$("btn-gen-pass").addEventListener("click", () => {
+  const chars = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$%&*_-+";
+  const rnd = crypto.getRandomValues(new Uint8Array(16));
+  $("new-vault-pass").value = Array.from(rnd, b => chars[b % chars.length]).join("");
+});
+$("btn-vault-save").addEventListener("click", async () => {
+  try {
+    const title = $("new-vault-title").value.trim();
+    const user = $("new-vault-user").value.trim();
+    const pass = $("new-vault-pass").value;
+    if (!title || !pass) throw new Error("Preencha o site/título e a senha.");
+    const sess = await chrome.storage.session.get(["oakVaultPass"]);
+    const master = vaultMasterPass || sess.oakVaultPass;
+    if (!master) throw new Error("Destrave o cofre novamente para criptografar.");
+    if (!hwConnected) throw new Error("Conecte o OakFido2 via USB (aba 2FA) para gravar na placa.");
+
+    const updated = [{ t: title, l: siteHost || title, u: user, p: pass }, ...vaultEntries];
+    showMsg("Criptografando e gravando na Flash do OakFido2...");
+    const pkgJson = await encryptVaultPackage(updated, master);
+    await writeVaultToDevice(pkgJson);
+    vaultEntries = updated;
+    await chrome.storage.session.set({ oakVault: vaultEntries, oakVaultPass: master, oakVaultExp: Date.now() + 10 * 60 * 1000 });
+    $("vault-add-box").classList.add("hidden");
+    renderVaultList($("vault-search").value);
+    showMsg(`Senha de "${title}" salva na Flash do OakFido2!`);
+  } catch (err) {
+    showMsg(err.message || String(err), true);
+  }
+});
+
 $("btn-vault-lock").addEventListener("click", async () => {
   vaultEntries = [];
+  vaultMasterPass = "";
   pickedVaultText = null;
-  await chrome.storage.session.remove(["oakVault", "oakVaultExp"]);
+  await chrome.storage.session.remove(["oakVault", "oakVaultPass", "oakVaultExp"]);
   $("vault-list").innerHTML = "";
   $("vault-search").value = "";
+  $("vault-add-box").classList.add("hidden");
   $("vault-unlocked").classList.add("hidden");
   $("vault-locked").classList.remove("hidden");
   showMsg("Cofre travado.");

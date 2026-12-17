@@ -185,14 +185,76 @@ int cmd_factory_reset() {
     return SW_OK();
 }
 
+#define EF_OAK_VAULT                0x1123
+#define OAK_VAULT_MAX_SIZE          16384
+#define OAK_VAULT_CHUNK             240
+
+static uint8_t oak_vault_rx_buf[OAK_VAULT_MAX_SIZE];
+static uint16_t oak_vault_rx_len = 0;
+
+int cmd_read_vault() {
+    uint16_t offset = ((uint16_t)P1(apdu) << 8) | P2(apdu);
+    res_APDU_size = 0;
+    file_t *ef = search_dynamic_file(EF_OAK_VAULT);
+    if (!ef || !file_has_data(ef)) {
+        return SW_OK();
+    }
+    uint16_t sz = file_get_size(ef);
+    if (offset >= sz) {
+        return SW_OK();
+    }
+    uint16_t rem = sz - offset;
+    uint16_t chunk = rem > OAK_VAULT_CHUNK ? OAK_VAULT_CHUNK : rem;
+    memcpy(res_APDU, file_get_data(ef) + offset, chunk);
+    res_APDU_size = chunk;
+    return SW_OK();
+}
+
+int cmd_write_vault() {
+    uint8_t mode = P1(apdu);
+    if (mode == 0xFF) {
+        oak_vault_rx_len = 0;
+        file_t *ef = file_new(EF_OAK_VAULT);
+        if (ef) {
+            file_put_data(ef, NULL, 0);
+            low_flash_available();
+        }
+        return SW_OK();
+    }
+    if (mode == 0x00 || mode == 0x03) {
+        oak_vault_rx_len = 0;
+    }
+    if (apdu.nc > OAK_VAULT_MAX_SIZE || oak_vault_rx_len + apdu.nc > OAK_VAULT_MAX_SIZE) {
+        oak_vault_rx_len = 0;
+        return SW_WRONG_LENGTH();
+    }
+    if (apdu.nc > 0) {
+        memcpy(oak_vault_rx_buf + oak_vault_rx_len, apdu.data, apdu.nc);
+        oak_vault_rx_len += (uint16_t)apdu.nc;
+    }
+    if (mode == 0x02 || mode == 0x03) {
+        file_t *ef = file_new(EF_OAK_VAULT);
+        if (!ef) {
+            return SW_MEMORY_FAILURE();
+        }
+        file_put_data(ef, oak_vault_rx_buf, oak_vault_rx_len);
+        low_flash_available();
+    }
+    return SW_OK();
+}
+
 #define INS_READ_CONFIG             0x1D
 #define INS_WRITE_CONFIG            0x1C
 #define INS_RESET                   0x1E    // Reset device
+#define INS_WRITE_VAULT             0x2C
+#define INS_READ_VAULT              0x2D
 
 static const cmd_t cmds[] = {
     { INS_READ_CONFIG, cmd_read_config },
     { INS_WRITE_CONFIG, cmd_write_config },
     { INS_RESET, cmd_factory_reset },
+    { INS_WRITE_VAULT, cmd_write_vault },
+    { INS_READ_VAULT, cmd_read_vault },
     { 0x00, 0x0 }
 };
 
