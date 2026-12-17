@@ -186,11 +186,38 @@ int cmd_factory_reset() {
 }
 
 #define EF_OAK_VAULT                0x1123
+#define EF_OAK_VAULT_KEY            0x1124
 #define OAK_VAULT_MAX_SIZE          16384
 #define OAK_VAULT_CHUNK             240
 
 static uint8_t oak_vault_rx_buf[OAK_VAULT_MAX_SIZE];
 static uint16_t oak_vault_rx_len = 0;
+
+int cmd_read_vault_key() {
+    res_APDU_size = 0;
+    file_t *ef = search_dynamic_file(EF_OAK_VAULT_KEY);
+    if (!ef || !file_has_data(ef)) {
+        return SW_OK();
+    }
+    uint16_t sz = file_get_size(ef);
+    if (sz > 240) sz = 240;
+    memcpy(res_APDU, file_get_data(ef), sz);
+    res_APDU_size = sz;
+    return SW_OK();
+}
+
+int cmd_write_vault_key() {
+    if (apdu.nc > 240) {
+        return SW_WRONG_LENGTH();
+    }
+    file_t *ef = file_new(EF_OAK_VAULT_KEY);
+    if (!ef) {
+        return SW_MEMORY_FAILURE();
+    }
+    file_put_data(ef, apdu.nc > 0 ? apdu.data : NULL, (uint16_t)apdu.nc);
+    low_flash_available();
+    return SW_OK();
+}
 
 int cmd_read_vault() {
     uint16_t offset = ((uint16_t)P1(apdu) << 8) | P2(apdu);
@@ -248,6 +275,8 @@ int cmd_write_vault() {
 #define INS_RESET                   0x1E    // Reset device
 #define INS_WRITE_VAULT             0x2C
 #define INS_READ_VAULT              0x2D
+#define INS_WRITE_VAULT_KEY         0x2E
+#define INS_READ_VAULT_KEY          0x2F
 
 static const cmd_t cmds[] = {
     { INS_READ_CONFIG, cmd_read_config },
@@ -255,6 +284,8 @@ static const cmd_t cmds[] = {
     { INS_RESET, cmd_factory_reset },
     { INS_WRITE_VAULT, cmd_write_vault },
     { INS_READ_VAULT, cmd_read_vault },
+    { INS_WRITE_VAULT_KEY, cmd_write_vault_key },
+    { INS_READ_VAULT_KEY, cmd_read_vault_key },
     { 0x00, 0x0 }
 };
 

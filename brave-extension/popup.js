@@ -326,6 +326,7 @@ async function openWithDevice(device) {
   $("main-box").classList.remove("hidden");
   await fetchCodes();
   startTotpTimer();
+  tryAutoUnlockVault().catch(() => {});
 }
 
 async function init() {
@@ -408,6 +409,24 @@ $("vault-file").addEventListener("change", async (e) => {
 const MAN_AID = [0xA0, 0x00, 0x00, 0x05, 0x27, 0x47, 0x11, 0x17];
 const INS_WRITE_VAULT = 0x2C;
 const INS_READ_VAULT = 0x2D;
+const INS_WRITE_VAULT_KEY = 0x2E;
+const INS_READ_VAULT_KEY = 0x2F;
+
+async function readVaultKeyFromDevice() {
+  if (!hwConnected) return null;
+  await ccid.selectAid(MAN_AID);
+  const res = await ccid.apdu(0x00, INS_READ_VAULT_KEY, 0x00, 0x00);
+  if (res.sw !== 0x9000 || !res.data || res.data.length === 0) return null;
+  return new TextDecoder().decode(res.data);
+}
+
+async function writeVaultKeyToDevice(pass) {
+  if (!hwConnected) return;
+  const bytes = new TextEncoder().encode(pass || "");
+  if (bytes.length > 240) return;
+  await ccid.selectAid(MAN_AID);
+  await ccid.apdu(0x00, INS_WRITE_VAULT_KEY, 0x00, 0x00, bytes);
+}
 
 async function readVaultFromDevice() {
   if (!hwConnected) return null;
@@ -482,54 +501,69 @@ async function encryptVaultPackage(entries, masterPass) {
 
 let vaultMasterPass = "";
 
+async function unlockVaultWithPassword(pass, silent = false) {
+  if (!pass) throw new Error("Digite a senha mestra.");
+  let pkg = null;
+  let sourceLabel = "VAULT.ENC";
+  if (pickedVaultText) {
+    pkg = JSON.parse(pickedVaultText);
+  } else {
+    if (hwConnected) {
+      try {
+        const hwJson = await readVaultFromDevice();
+        if (hwJson) {
+          pkg = JSON.parse(hwJson);
+          sourceLabel = "Flash do OakFido2";
+        }
+      } catch (_) {}
+    }
+    if (!pkg) {
+      const resp = await fetch(chrome.runtime.getURL("VAULT.ENC"));
+      if (!resp.ok) {
+        $("btn-vault-pick").classList.remove("hidden");
+        throw new Error("Nenhum cofre na placa e VAULT.ENC ausente.");
+      }
+      pkg = await resp.json();
+    }
+  }
+
+  const b64ToBytes = (s) => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+  const keyMat = await crypto.subtle.importKey(
+    "raw", new TextEncoder().encode(pass), "PBKDF2", false, ["deriveKey"]
+  );
+  const aesKey = await crypto.subtle.deriveKey(
+    { name: "PBKDF2", salt: b64ToBytes(pkg.salt), iterations: pkg.iter || 310000, hash: "SHA-256" },
+    keyMat, { name: "AES-GCM", length: 256 }, false, ["decrypt"]
+  );
+  const gzBuf = await crypto.subtle.decrypt({ name: "AES-GCM", iv: b64ToBytes(pkg.iv) }, aesKey, b64ToBytes(pkg.ct));
+  const ds = new DecompressionStream("gzip");
+  const txt = await new Response(new Blob([gzBuf]).stream().pipeThrough(ds)).text();
+  vaultEntries = JSON.parse(txt);
+  vaultMasterPass = pass;
+
+  if (hwConnected && !silent) {
+    writeVaultKeyToDevice(pass).catch(() => {});
+  }
+
+  await chrome.storage.session.set({ oakVault: vaultEntries, oakVaultPass: pass, oakVaultExp: Date.now() + 10 * 60 * 1000 });
+  $("vault-pass").value = "";
+  $("vault-locked").classList.add("hidden");
+  $("vault-unlocked").classList.remove("hidden");
+  renderVaultList();
+  if (!silent) showMsg(`Cofre destravado (${vaultEntries.length} senhas — ${sourceLabel})!`);
+}
+
+async function tryAutoUnlockVault() {
+  if (!hwConnected || vaultEntries.length > 0) return;
+  const hwKey = await readVaultKeyFromDevice();
+  if (hwKey) {
+    await unlockVaultWithPassword(hwKey, true);
+  }
+}
+
 $("btn-vault-unlock").addEventListener("click", async () => {
   try {
-    const pass = $("vault-pass").value;
-    if (!pass) throw new Error("Digite a senha mestra.");
-    let pkg = null;
-    let sourceLabel = "VAULT.ENC";
-    if (pickedVaultText) {
-      pkg = JSON.parse(pickedVaultText);
-    } else {
-      if (hwConnected) {
-        try {
-          const hwJson = await readVaultFromDevice();
-          if (hwJson) {
-            pkg = JSON.parse(hwJson);
-            sourceLabel = "Flash do OakFido2";
-          }
-        } catch (_) {}
-      }
-      if (!pkg) {
-        const resp = await fetch(chrome.runtime.getURL("VAULT.ENC"));
-        if (!resp.ok) {
-          $("btn-vault-pick").classList.remove("hidden");
-          throw new Error("Nenhum cofre na placa e VAULT.ENC ausente.");
-        }
-        pkg = await resp.json();
-      }
-    }
-
-    const b64ToBytes = (s) => Uint8Array.from(atob(s), c => c.charCodeAt(0));
-    const keyMat = await crypto.subtle.importKey(
-      "raw", new TextEncoder().encode(pass), "PBKDF2", false, ["deriveKey"]
-    );
-    const aesKey = await crypto.subtle.deriveKey(
-      { name: "PBKDF2", salt: b64ToBytes(pkg.salt), iterations: pkg.iter || 310000, hash: "SHA-256" },
-      keyMat, { name: "AES-GCM", length: 256 }, false, ["decrypt"]
-    );
-    const gzBuf = await crypto.subtle.decrypt({ name: "AES-GCM", iv: b64ToBytes(pkg.iv) }, aesKey, b64ToBytes(pkg.ct));
-    const ds = new DecompressionStream("gzip");
-    const txt = await new Response(new Blob([gzBuf]).stream().pipeThrough(ds)).text();
-    vaultEntries = JSON.parse(txt);
-    vaultMasterPass = pass;
-
-    await chrome.storage.session.set({ oakVault: vaultEntries, oakVaultPass: pass, oakVaultExp: Date.now() + 10 * 60 * 1000 });
-    $("vault-pass").value = "";
-    $("vault-locked").classList.add("hidden");
-    $("vault-unlocked").classList.remove("hidden");
-    renderVaultList();
-    showMsg(`Cofre destravado (${vaultEntries.length} senhas — ${sourceLabel})!`);
+    await unlockVaultWithPassword($("vault-pass").value, false);
   } catch (err) {
     showMsg(err?.message?.includes("VAULT") || err?.message?.includes("cofre") ? err.message : "Senha incorreta ou cofre inválido.", true);
   }
