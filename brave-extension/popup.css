@@ -24,11 +24,8 @@ body {
   padding: 4px 8px; border-radius: 999px; user-select: none;
 }
 .auto-enter-toggle input { accent-color: #7c3aed; margin: 0; cursor: pointer; }
-.badge {
-  width: 32px; height: 32px; border-radius: 8px;
-  background: linear-gradient(135deg, #7c3aed, #c084fc);
-  display: grid; place-items: center;
-  font-weight: 800; font-size: 11px;
+.badge-img {
+  width: 34px; height: 34px; border-radius: 8px; display: block;
 }
 .muted { color: #8b98b0; font-size: 12px; }
 .dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
