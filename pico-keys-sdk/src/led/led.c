@@ -87,7 +87,7 @@ void led_blinking_task() {
         progress = 1. - progress;
     }
 
-    uint8_t dimm_type = phy_data.led_dimm_type_present ? phy_data.led_dimm_type : 1;
+    uint8_t dimm_type = phy_data.led_dimm_type_present ? phy_data.led_dimm_type : 2;
     if (led_mode == MODE_MOUNTED) {
         if (dimm_type == 1) {
             progress = progress * progress; // Respiracao suave
