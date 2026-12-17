@@ -305,12 +305,45 @@ function renderVaultList(filter = "") {
       </div>
       <div class="item-actions">
         <button class="btn ghost sm" data-act="copy" title="Copiar senha">${UI_ICONS.copy}</button>
+        <button class="btn ghost sm" data-act="del" title="Excluir senha">🗑️</button>
         <button class="btn primary sm" data-act="fill">Login</button>
       </div>
     `;
     row.querySelector('[data-act="copy"]').addEventListener("click", async () => {
       await navigator.clipboard?.writeText(item.p || "");
       showMsg("Senha copiada!");
+    });
+    const delBtn = row.querySelector('[data-act="del"]');
+    delBtn.addEventListener("click", async () => {
+      if (delBtn.dataset.confirm !== "1") {
+        delBtn.dataset.confirm = "1";
+        delBtn.textContent = "Excluir?";
+        delBtn.style.color = "#fca5a5";
+        setTimeout(() => {
+          if (delBtn.isConnected) {
+            delBtn.dataset.confirm = "";
+            delBtn.textContent = "🗑️";
+            delBtn.style.color = "";
+          }
+        }, 3000);
+        return;
+      }
+      try {
+        const sess = await chrome.storage.session.get(["oakVaultPass"]);
+        const master = vaultMasterPass || sess.oakVaultPass;
+        if (!master) throw new Error("Destrave o cofre novamente para excluir.");
+        if (!hwConnected) throw new Error("Conecte o OakFido2 via USB para salvar na placa.");
+        const updated = vaultEntries.filter(e => e !== item);
+        showMsg("Removendo e salvando na Flash do OakFido2...");
+        const pkgJson = await encryptVaultPackage(updated, master);
+        await writeVaultToDevice(pkgJson);
+        vaultEntries = updated;
+        await chrome.storage.session.set({ oakVault: vaultEntries, oakVaultPass: master, oakVaultExp: Date.now() + 10 * 60 * 1000 });
+        renderVaultList($("vault-search").value);
+        showMsg(`Senha de "${item.t || item.l}" excluída!`);
+      } catch (err) {
+        showMsg(err.message || String(err), true);
+      }
     });
     row.querySelector('[data-act="fill"]').addEventListener("click", () => fillLoginOnPage(item.u, item.p));
     listEl.appendChild(row);
@@ -421,11 +454,12 @@ async function readVaultKeyFromDevice() {
 }
 
 async function writeVaultKeyToDevice(pass) {
-  if (!hwConnected) return;
+  if (!hwConnected) return false;
   const bytes = new TextEncoder().encode(pass || "");
-  if (bytes.length > 240) return;
+  if (bytes.length > 240) return false;
   await ccid.selectAid(MAN_AID);
-  await ccid.apdu(0x00, INS_WRITE_VAULT_KEY, 0x00, 0x00, bytes);
+  const r = await ccid.apdu(0x00, INS_WRITE_VAULT_KEY, 0x00, 0x00, bytes);
+  return r.sw === 0x9000;
 }
 
 async function readVaultFromDevice() {
@@ -541,8 +575,9 @@ async function unlockVaultWithPassword(pass, silent = false) {
   vaultEntries = JSON.parse(txt);
   vaultMasterPass = pass;
 
+  let keySaved = false;
   if (hwConnected && !silent) {
-    writeVaultKeyToDevice(pass).catch(() => {});
+    try { keySaved = await writeVaultKeyToDevice(pass); } catch (_) {}
   }
 
   await chrome.storage.session.set({ oakVault: vaultEntries, oakVaultPass: pass, oakVaultExp: Date.now() + 10 * 60 * 1000 });
@@ -550,11 +585,22 @@ async function unlockVaultWithPassword(pass, silent = false) {
   $("vault-locked").classList.add("hidden");
   $("vault-unlocked").classList.remove("hidden");
   renderVaultList();
-  if (!silent) showMsg(`Cofre destravado (${vaultEntries.length} senhas — ${sourceLabel})!`);
+  if (!silent) {
+    showMsg(`Cofre destravado (${vaultEntries.length} senhas — ${sourceLabel}${keySaved ? " • auto-unlock salvo na placa!" : ""})`);
+  }
 }
 
 async function tryAutoUnlockVault() {
-  if (!hwConnected || vaultEntries.length > 0) return;
+  if (!hwConnected) return;
+  if (vaultEntries.length > 0) {
+    const sess = await chrome.storage.session.get(["oakVaultPass"]);
+    const pass = vaultMasterPass || sess.oakVaultPass;
+    if (pass) {
+      const existing = await readVaultKeyFromDevice();
+      if (!existing) await writeVaultKeyToDevice(pass);
+    }
+    return;
+  }
   const hwKey = await readVaultKeyFromDevice();
   if (hwKey) {
     await unlockVaultWithPassword(hwKey, true);
