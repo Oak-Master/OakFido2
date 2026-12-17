@@ -55,11 +55,12 @@ async function fillCodeOnPage(code) {
     showMsg(`Código ${code} copiado!`);
     return;
   }
+  const autoEnter = !!$("opt-auto-enter")?.checked;
   try {
     const [{ result }] = await chrome.scripting.executeScript({
       target: { tabId: activeTabId },
-      args: [code],
-      func: (otpCode) => {
+      args: [code, autoEnter],
+      func: (otpCode, doEnter) => {
         const setVal = (el, val) => {
           const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value")?.set;
           if (setter) setter.call(el, val);
@@ -87,10 +88,24 @@ async function fillCodeOnPage(code) {
         if (!target) return false;
         setVal(target, otpCode);
         target.focus();
+        if (doEnter) {
+          setTimeout(() => {
+            const ev = { key: "Enter", code: "Enter", keyCode: 13, which: 13, bubbles: true, cancelable: true };
+            const okDown = target.dispatchEvent(new KeyboardEvent("keydown", ev));
+            target.dispatchEvent(new KeyboardEvent("keypress", ev));
+            target.dispatchEvent(new KeyboardEvent("keyup", ev));
+            if (okDown && target.form) {
+              const btn = target.form.querySelector('button[type="submit"], input[type="submit"], button:not([type])');
+              if (btn && btn.offsetParent !== null && !btn.disabled) btn.click();
+              else if (typeof target.form.requestSubmit === "function") target.form.requestSubmit();
+              else target.form.submit();
+            }
+          }, 80);
+        }
         return true;
       }
     });
-    showMsg(result ? `Código ${code} preenchido na página!` : `Código ${code} copiado!`);
+    showMsg(result ? `Código ${code} preenchido${autoEnter ? " (+ Enter)" : ""}!` : `Código ${code} copiado!`);
   } catch (_) {
     showMsg(`Código ${code} copiado!`);
   }
@@ -103,11 +118,12 @@ async function fillLoginOnPage(user, pass) {
     showMsg("Senha copiada!");
     return;
   }
+  const autoEnter = !!$("opt-auto-enter")?.checked;
   try {
     const [{ result }] = await chrome.scripting.executeScript({
       target: { tabId: activeTabId },
-      args: [user || "", pass || ""],
-      func: (u, p) => {
+      args: [user || "", pass || "", autoEnter],
+      func: (u, p, doEnter) => {
         const setVal = (el, val) => {
           const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value")?.set;
           if (setter) setter.call(el, val);
@@ -130,10 +146,26 @@ async function fillLoginOnPage(user, pass) {
         let filled = false;
         if (userEl && u) { setVal(userEl, u); filled = true; }
         if (passEl && p) { setVal(passEl, p); filled = true; }
+        const submitTarget = passEl || userEl;
+        if (filled && doEnter && submitTarget) {
+          submitTarget.focus();
+          setTimeout(() => {
+            const ev = { key: "Enter", code: "Enter", keyCode: 13, which: 13, bubbles: true, cancelable: true };
+            const okDown = submitTarget.dispatchEvent(new KeyboardEvent("keydown", ev));
+            submitTarget.dispatchEvent(new KeyboardEvent("keypress", ev));
+            submitTarget.dispatchEvent(new KeyboardEvent("keyup", ev));
+            if (okDown && submitTarget.form) {
+              const btn = submitTarget.form.querySelector('button[type="submit"], input[type="submit"], button:not([type])');
+              if (btn && btn.offsetParent !== null && !btn.disabled) btn.click();
+              else if (typeof submitTarget.form.requestSubmit === "function") submitTarget.form.requestSubmit();
+              else submitTarget.form.submit();
+            }
+          }, 80);
+        }
         return filled;
       }
     });
-    showMsg(result ? "Login preenchido na página!" : "Nenhum campo visível — senha copiada!");
+    showMsg(result ? `Login preenchido${autoEnter ? " (+ Enter)" : ""}!` : "Nenhum campo visível — senha copiada!");
   } catch (_) {
     showMsg("Senha copiada!");
   }
@@ -155,13 +187,17 @@ function render2faList(filter = "") {
 
   for (const acc of filtered) {
     const matched = isMatchText(acc.name, siteHost);
+    const colonIdx = acc.name.indexOf(":");
+    const titleText = colonIdx > 0 ? acc.name.slice(0, colonIdx).trim() : acc.name;
+    const accountText = colonIdx > 0 ? acc.name.slice(colonIdx + 1).trim() : "";
     const row = document.createElement("div");
     row.className = `item${matched ? " match" : ""}`;
     row.innerHTML = `
       <div class="item-info">
         ${renderBrandAvatar(acc.name)}
         <div style="min-width:0">
-          <div class="item-name" title="${escapeHtml(acc.name)}">${escapeHtml(acc.name)}</div>
+          <div class="item-name" title="${escapeHtml(acc.name)}">${escapeHtml(titleText)}</div>
+          ${accountText ? `<div class="item-sub" title="${escapeHtml(acc.name)}">${escapeHtml(accountText)}</div>` : ""}
           ${matched ? '<div class="item-tag">Sugerido para este site</div>' : ""}
         </div>
       </div>
@@ -421,4 +457,15 @@ $("btn-vault-lock").addEventListener("click", async () => {
   showMsg("Cofre travado.");
 });
 
+const autoEnterEl = $("opt-auto-enter");
+if (autoEnterEl) {
+  chrome.storage?.local?.get(["oakAutoEnter"], (res) => {
+    if (res && typeof res.oakAutoEnter === "boolean") autoEnterEl.checked = res.oakAutoEnter;
+  });
+  autoEnterEl.addEventListener("change", () => {
+    chrome.storage?.local?.set({ oakAutoEnter: autoEnterEl.checked });
+  });
+}
+
 init();
+setTimeout(() => $("search")?.focus(), 60);

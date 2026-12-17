@@ -1,8 +1,8 @@
 * { box-sizing: border-box; }
 body {
   margin: 0;
-  width: 365px;
-  min-height: 260px;
+  width: 445px;
+  min-height: 280px;
   background: radial-gradient(circle at top right, #231142 0%, #10091e 50%, #050408 100%);
   color: #f5f3ff;
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
@@ -16,6 +16,14 @@ body {
   margin-bottom: 8px;
 }
 .brand { display: flex; align-items: center; gap: 10px; }
+.top-right { display: flex; align-items: center; gap: 10px; }
+.auto-enter-toggle {
+  display: inline-flex; align-items: center; gap: 5px;
+  font-size: 11px; color: #c4b5fd; cursor: pointer;
+  background: rgba(124, 58, 237, 0.14); border: 1px solid rgba(168, 85, 247, 0.3);
+  padding: 4px 8px; border-radius: 999px; user-select: none;
+}
+.auto-enter-toggle input { accent-color: #7c3aed; margin: 0; cursor: pointer; }
 .badge {
   width: 32px; height: 32px; border-radius: 8px;
   background: linear-gradient(135deg, #7c3aed, #c084fc);
@@ -79,8 +87,8 @@ body {
 }
 .brand-avatar svg { width: 16px; height: 16px; }
 .btn svg { width: 13px; height: 13px; vertical-align: middle; }
-.item-name { font-size: 13px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.item-sub { font-size: 11px; color: #8b98b0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.item-name { font-size: 13px; font-weight: 600; line-height: 1.25; white-space: normal; word-break: break-word; }
+.item-sub { font-size: 11px; color: #8b98b0; line-height: 1.25; white-space: normal; word-break: break-all; margin-top: 2px; }
 .item-tag { font-size: 10px; color: #93c5fd; }
 .item-actions { display: flex; align-items: center; gap: 5px; }
 .code { font-family: Consolas, monospace; font-size: 16px; font-weight: 700; color: #c084fc; letter-spacing: 1px; margin-right: 4px; }
